@@ -181,6 +181,7 @@ button.go:active{transform:translateY(1px)}
         <option value="D3-5772">Oase Dorado · Wüste · 3 Löcher</option>
         <option value="M9-8080">Grand Tour · alle Landschaften · 9 Löcher</option>
         <option value="C9-2026">Championship · 9 Signature-Löcher · sehr schwer</option>
+        <option value="A6-3000">Atlantis · 6 Wasser-Löcher · extrem schwer</option>
         <option value="code">Platz-Code eingeben …</option>
       </select>
       <input class="codein" id="codeIn" maxlength="12" placeholder="z. B. K9-48213" aria-label="Platz-Code" autocomplete="off" hidden>
@@ -217,6 +218,7 @@ button.go:active{transform:translateY(1px)}
       <li><b>Schlagen:</b> Finger auf den Platz drücken und halten. Die Energieleiste lädt auf und wieder ab, die Markierung zeigt ungefähr die Kraft bis zur Fahne. Zum Zielen den Finger nach links oder rechts schieben. Loslassen = Schlag. Der Schläger wird automatisch gewählt.</li>
       <li><b>Effet:</b> Solange der Ball fliegt, einmal wischen. Seitlich = Kurve, nach unten = Backspin, nach oben = Topspin.</li>
       <li><b>Wind:</b> Achte auf Pfeil, Fahne und Windstreifen. Bei jedem Schlag kann eine Böe kommen.</li>
+      <li><b>Zielfernrohr:</b> Beim Aufladen zeigt ein Kreuz, wo der Ball landet, mit Wind. Das hat jeder von Anfang an.</li>
       <li><b>Grün und Lage:</b> Pfeile auf dem Grün zeigen das Gefälle. Aus Rough, Bunker und Sand triffst du nicht immer sauber.</li>
       <li><b>Reihenfolge:</b> Jeder spielt das Loch, bis er eingelocht hat, dann ist der Nächste dran.</li>
     </ol>
@@ -308,6 +310,15 @@ function autoTarget() {
     const sf = surf(fw[i].x, fw[i].y);
     if (sf !== 'water' && sf !== 'ob' && flightClear(fw[i].x, fw[i].y)) t = fw[i];
   }
+  if (hole.ww) {
+    let best = -1;
+    hole.pads.concat(hole.movers.filter(m => !m.green).map(m => m.e)).forEach(c => {
+      const di = Math.hypot(c.x - ball.x, c.y - ball.y);
+      if (di > reach * .85 || di < 15) return;
+      const ci = nearestIdx(fw, c.x, c.y);
+      if (ci > best) { best = ci; t = c; }
+    });
+  }
   return { x: t.x, y: t.y, d: Math.hypot(t.x - ball.x, t.y - ball.y), pin: false };
 }
 const particles = [];
@@ -315,9 +326,8 @@ const particles = [];
 const UPGRADES = [
   { id: 'kraft', name: 'Kraftpaket', desc: 'Alle Schläger außer dem Putter schlagen 20 % weiter.', price: 70 },
   { id: 'wind', name: 'Windschutz', desc: 'Wind wirkt auf deinen Ball nur noch zu 30 %.', price: 60 },
-  { id: 'spin', name: 'Spin-Meister', desc: 'Effet 80 % stärker und der Ball dreht beim Rollen weiter.', price: 80 },
   { id: 'cup', name: 'Riesen-Loch', desc: 'Das Loch ist für dich dreimal so groß.', price: 110 },
-  { id: 'scope', name: 'Zielfernrohr', desc: 'Zeigt beim Aufladen, wo der Ball landet (mit Wind).', price: 90 },
+  { id: 'skip', name: 'Flitschball', desc: 'Landet dein Ball im Wasser, springt er einmal wie ein flacher Stein weiter.', price: 85 },
   { id: 'magnet', name: 'Magnetball', desc: 'Bleibt dein Ball bis 1,5 m vor dem Loch liegen, rollt er noch hinein.', price: 100 },
   { id: 'calm', name: 'Ruhige Hand', desc: 'Die Energieleiste lädt 40 % langsamer, du triffst die Kraft genauer.', price: 55 },
   { id: 'soft', name: 'Soft-Ball', desc: 'Weichere Landung: der Ball rollt nach dem Aufprall weniger weit.', price: 45 },
@@ -334,6 +344,7 @@ const THEMES = {
   P: { key: 'P', name: 'Park', ground: '#2b5a2c', rough: '#3d7a37', fair: '#5ea94f', fairEdge: '#4f9645', fringe: '#6bbd5a', green: '#86d672', tree: 'round', wind: [2, 8], dog: .65, corr: 38, fwh: 13, trees: 1, deco: 1.1, hazards: ['creek', 'pond', 'lake'], shore: '#3e8a52', bunker: ['#cdb67a', '#ecdcab'] },
   K: { key: 'K', name: 'Küste', ground: '#a39b63', rough: '#94a75c', fair: '#6aab4b', fairEdge: '#5a9640', fringe: '#79bc59', green: '#93d872', tree: 'pine', wind: [4, 11], dog: .5, corr: 36, fwh: 14, trees: .35, deco: .7, sea: true, hazards: ['pond', 'creek', 'none'], shore: '#c9b27a', bunker: ['#d9c58d', '#f3e7c0'] },
   W: { key: 'W', name: 'Wald', ground: '#163b1b', rough: '#2d6832', fair: '#4e9c44', fairEdge: '#3f8a3a', fringe: '#5dad54', green: '#7ecf6b', tree: 'pine', wind: [.5, 4], dog: .85, corr: 30, fwh: 11, trees: 2.6, deco: 1.7, hazards: ['creek', 'pond', 'none'], shore: '#2f6a35', bunker: ['#c4ad73', '#e4d3a2'] },
+  A: { key: 'A', name: 'Atlantis', ground: '#2370ad', rough: '#86ad5e', fair: '#62b04e', fairEdge: '#53a043', fringe: '#73c05e', green: '#8ad86f', tree: 'round', wind: [4, 9], dog: 0, corr: 44, fwh: 12, trees: 0, deco: 0, hazards: ['none'], shore: '#e6d39c', bunker: ['#e3d3a6', '#fbf3dc'], ww: true },
   C: { key: 'C', name: 'Championship', ground: '#21502a', rough: '#3a7a3a', fair: '#58ad4c', fairEdge: '#47963f', fringe: '#67bb58', green: '#84d870', tree: 'round', wind: [4, 9], dog: 0, corr: 34, fwh: 12, trees: 1.2, deco: 1.2, hazards: ['none'], shore: '#3e8a52', bunker: ['#e3d3a6', '#fbf3dc'] },
   D: { key: 'D', name: 'Wüste', ground: '#c39a5f', rough: '#dbbb82', fair: '#77ac49', fairEdge: '#68993f', fringe: '#86bb58', green: '#93d672', tree: 'cactus', wind: [2, 7], dog: .6, corr: 38, fwh: 12, trees: .9, deco: .5, roughSurf: 'waste', hazards: ['oasis', 'none', 'oasis'], shore: '#7fae4a', bunker: ['#e2c991', '#f6ead0'] },
 };
@@ -349,11 +360,20 @@ const CHAMP = [
   { sp: 'snake', par: 5, L: [500, 535], name: 'Schlange', txt: 'Scharfes Doppel-Dogleg, in der zweiten Kurve kreuzt ein Bach.' },
   { sp: 'finale', par: 4, L: [400, 430], name: 'Klippenfinale', txt: 'Meer auf der ganzen Länge, Sturm und ein Bach vor dem kleinen Grün.' },
 ];
+// Atlantis: almost all water, bulging fairway pieces and drifting islands
+const ATLANTIS = [
+  { sp: 'stepping', par: 3, L: [165, 185], name: 'Trittsteine', txt: 'Zwischen Abschlag und Inselgrün treiben zwei Inseln quer hin und her. Sonst nur Wasser.', movers: [.42, .66] },
+  { sp: 'bays', par: 4, L: [350, 380], name: 'Buchten', txt: 'Fairway-Stücke voller Ausbuchtungen und schmaler Engstellen, dazwischen offenes Wasser.', land: [[0, .1], [.3, .5], [.64, .82]] },
+  { sp: 'ferry', par: 5, L: [470, 500], name: 'Fährverkehr', txt: 'Ein langer Kanal: Drei Fähr-Inseln pendeln quer. Festes Land gibt es nur am Abschlag und kurz vor dem Grün.', land: [[0, .06], [.84, .92]], movers: [.3, .5, .7] },
+  { sp: 'archipelago', par: 4, L: [330, 360], name: 'Archipel', txt: 'Dogleg über eine Kette kleiner Inseln.', isles: [.22, .36, .5, .62, .74, .86], force: { turns: [60], legs: [.5] } },
+  { sp: 'drift', par: 3, L: [185, 205], name: 'Treibendes Grün', txt: 'Das Grün selbst treibt langsam hin und her. Timing ist alles.', land: [[0, .12]], greenMoves: true },
+  { sp: 'maelstrom', par: 5, L: [500, 530], name: 'Mahlstrom', txt: 'Doppel-Dogleg aus buchtigen Fairway-Stücken, dazwischen treibende Inseln und Sturm.', land: [[0, .16], [.38, .5], [.72, .82]], movers: [.27, .61], force: { turns: [55, 55], legs: [.34, .32] }, storm: true },
+];
 let playOrder = [], oi = 0;
 let course = { theme: 'P', holes: 3, seed: 1, name: '' }, holeThemes = [], mode = 'stroke', points = [], holeWinner = [];
 function courseCode() { return course.theme + course.holes + '-' + course.seed; }
 function parseCode(t) {
-  const m = /^\s*([PKWDMC])\s*([1-9])\s*-\s*(\d{1,7})\s*$/i.exec(t || '');
+  const m = /^\s*([PKWDMCA])\s*([1-9])\s*-\s*(\d{1,7})\s*$/i.exec(t || '');
   return m ? { theme: m[1].toUpperCase(), holes: +m[2], seed: +m[3] } : null;
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -457,10 +477,10 @@ function newHole() {
   rng = mulberry(course.seed * 7919 + round * 104729 + 17);
   const T = THEMES[holeThemes[round] || course.theme] || THEMES.P;
   CORR = T.corr; FWH = T.fwh;
-  const spec = T.key === 'C' ? CHAMP[round % CHAMP.length] : null, sp = spec ? spec.sp : '';
+  const spec = T.key === 'C' ? CHAMP[round % CHAMP.length] : T.key === 'A' ? ATLANTIS[round % ATLANTIS.length] : null, sp = spec ? spec.sp : '';
   if (sp === 'chute') { CORR = 21; FWH = 8; }
   const par = spec ? spec.par : pars[round] || 4, L0 = spec ? Math.round(rnd(spec.L[0], spec.L[1])) : holeLength(par);
-  const force = !spec ? null : sp === 'corner' ? { turns: [rnd(85, 95)], legs: [.56] } : sp === 'snake' ? { turns: [rnd(62, 72), rnd(62, 72)], legs: [.33, .3] } : { straight: true };
+  const force = !spec ? null : spec.force ? spec.force : sp === 'corner' ? { turns: [rnd(85, 95)], legs: [.56] } : sp === 'snake' ? { turns: [rnd(62, 72), rnd(62, 72)], legs: [.33, .3] } : { straight: true };
   const cl = centerline(par, L0, T.dog, force), fw = cl.fw, N = fw.length - 1;
   const endDir = fwDirAt(fw, N);
   const gc = { x: fw[N].x + endDir.x * 5, y: fw[N].y + endDir.y * 5 };
@@ -472,11 +492,11 @@ function newHole() {
   for (let k = 1; k <= 6; k++) cor.push({ x: fw[N].x + endDir.x * 6 * k, y: fw[N].y + endDir.y * 6 * k });
   const bunkers = [];
   const a0 = rnd(0, Math.PI * 2);
-  (sp === 'island' || sp === 'peninsula' ? [] : [0, rnd(2, 3.6)]).forEach(off => {
+  (sp === 'island' || sp === 'peninsula' || T.ww ? [] : [0, rnd(2, 3.6)]).forEach(off => {
     const ang = a0 + off;
     bunkers.push({ x: green.x + Math.cos(ang) * (green.rx + 2.5), y: green.y + Math.sin(ang) * (green.ry + 2.5), rx: rnd(4.5, 6.5), ry: rnd(2.6, 3.8), rot: ang + Math.PI / 2 });
   });
-  const nFw = sp === 'islands' || sp === 'sahara' || sp === 'island' ? 0 : par === 3 ? 1 : par === 4 ? 2 : 3;
+  const nFw = sp === 'islands' || sp === 'sahara' || sp === 'island' || T.ww ? 0 : par === 3 ? 1 : par === 4 ? 2 : 3;
   for (let k = 0; k < nFw; k++) {
     const i = Math.round(N * rnd(.35, .8)), fp = fw[i], d = fwDirAt(fw, i), side = rng() < .5 ? -1 : 1, off = rnd(9, 13);
     bunkers.push({ x: fp.x + d.nx * side * off, y: fp.y + d.ny * side * off, rx: rnd(5, 8), ry: rnd(3.5, 5), rot: d.ang });
@@ -526,7 +546,8 @@ function newHole() {
   }
   const xs = cor.map(p => p.x), ys = cor.map(p => p.y);
   const bb = { x0: Math.min(...xs) - CORR, x1: Math.max(...xs) + CORR, y0: Math.min(...ys) - CORR, y1: Math.max(...ys) + CORR };
-  hole = { L, par, pin, green, fw, cor, bunkers, water, trees: [], deco: [], kind, dog: cl.kind, bb, theme: T, sea: 0, se: CORR, bw: 9, spec };
+  hole = { L, par, pin, green, fw, cor, bunkers, water, trees: [], deco: [], kind, dog: cl.kind, bb, theme: T, sea: 0, se: CORR, bw: 9, spec, movers: [] };
+  if (T.ww) buildWaterWorld(hole, spec, fw, N, endDir);
   if (T.sea || sp === 'finale' || sp === 'waterside') { hole.sea = rng() < .5 ? -1 : 1; if (hole.sea < 0) bb.x0 -= 120; else bb.x1 += 120; }
   if (sp === 'waterside') { hole.se = FWH + 5; hole.bw = 0; }
   if (sp === 'sahara') { hole.roughSurf = 'waste'; hole.roughCol = '#dbbb82'; }
@@ -546,7 +567,7 @@ function newHole() {
     for (let k = 0; k < 9; k++) {
       const off = rnd(16, 36), along = rnd(-22, 22);
       const t = { x: c.x + d.nx * c.turn * off + d.x * along, y: c.y + d.ny * c.turn * off + d.y * along, r: rnd(3, 4.6), h: 18 };
-      if (fwDist(t.x, t.y) > FWH + 3 && fwDist(t.x, t.y, cor) < CORR - 2 && !inWater(t)) trees.push(t);
+      if (!T.ww && fwDist(t.x, t.y) > FWH + 3 && fwDist(t.x, t.y, cor) < CORR - 2 && !inWater(t)) trees.push(t);
     }
   });
   for (let k = 0; k < L * 4 && deco.length < L * T.deco; k++) {
@@ -568,11 +589,56 @@ function newHole() {
     hole.seaPoly = [ext(e2, 0, 1), ...e2, ext(e2, n, n - 1), ext(far, n, n - 1), ...far.slice().reverse(), ext(far, 0, 1)];
     hole.seaLine = e2;
   }
-  const wa = rnd(0, Math.PI * 2), ws = sp === 'finale' ? rnd(7, 10) : sp === 'island' ? rnd(2, 4.5) : rnd(T.wind[0], T.wind[1]);
+  const wa = rnd(0, Math.PI * 2), ws = sp === 'finale' || (spec && spec.storm) ? rnd(7, 10) : sp === 'island' ? rnd(2, 4.5) : rnd(T.wind[0], T.wind[1]);
   baseWind = { x: Math.sin(wa) * ws, y: Math.cos(wa) * ws, s: ws, a: wa };
   wind = { ...baseWind };
   // gusts are fixed per stroke number, so every player gets the same conditions on this hole
   hole.gusts = Array.from({ length: MAX_STROKES + 12 }, () => ({ a: wa + rnd(-.3, .3), s: clamp(ws * rnd(.7, 1.3), 0, 11) }));
+}
+function buildWaterWorld(h, spec, fw, N, endDir) {
+  h.ww = true; h.gpad = 5; h.pads = [{ x: 0, y: 0, rx: 9, ry: 9, rot: 0 }];
+  (spec.land || []).forEach(([a, b]) => {
+    const i0 = Math.round(N * a), i1 = Math.round(N * b), ph = rnd(0, 6), ph2 = rnd(0, 6);
+    for (let i = i0; i <= i1; i += 2) {
+      const d = fwDirAt(fw, i), w = FWH * (.55 + .95 * Math.abs(Math.sin(i * .45 + ph))), off = Math.sin(i * .3 + ph2) * 5;
+      h.pads.push({ x: fw[i].x + d.nx * off, y: fw[i].y + d.ny * off, rx: w, ry: w, rot: 0 });
+      if (rng() < .3) { // a bulge sticking out to one side
+        const sd = rng() < .5 ? -1 : 1, r = rnd(5, 9);
+        h.pads.push({ x: fw[i].x + d.nx * sd * (w + r * .6), y: fw[i].y + d.ny * sd * (w + r * .6), rx: r, ry: r * rnd(.7, 1), rot: d.ang });
+      }
+    }
+  });
+  const rangePads = h.pads.length;
+  (spec.isles || []).forEach(f => { const i = Math.round(N * f), d = fwDirAt(fw, i), r = rnd(8, 11); h.pads.push({ x: fw[i].x + d.nx * rnd(-6, 6), y: fw[i].y + d.ny * rnd(-6, 6), rx: r, ry: r * rnd(.75, 1), rot: d.ang }); });
+  (spec.movers || []).forEach(f => {
+    const i = Math.round(N * f), d = fwDirAt(fw, i), e = { x: fw[i].x, y: fw[i].y, rx: rnd(10, 13), ry: rnd(7, 9), rot: d.ang };
+    h.movers.push({ e, x0: e.x, y0: e.y, ax: d.nx, ay: d.ny, A: rnd(10, 15), w: 2 * Math.PI / rnd(15, 21), ph: rnd(0, 6), pad: 2.6 });
+  });
+  h.land = h.movers.map(m => m.e).concat(h.pads);
+  if (spec.greenMoves) {
+    h.movers.push({ e: h.green, x0: h.green.x, y0: h.green.y, ax: endDir.nx, ay: endDir.ny, A: rnd(10, 14), w: 2 * Math.PI / rnd(14, 18), ph: rnd(0, 6), pad: h.gpad, green: true });
+    h.pinOff = { x: h.pin.x - h.green.x, y: h.pin.y - h.green.y };
+  }
+  for (let k = 0; k < 2 && rangePads > 3; k++) {
+    const q = h.pads[1 + Math.floor(rng() * (rangePads - 1))];
+    h.bunkers.push({ x: q.x + rnd(-2, 2), y: q.y + rnd(-2, 2), rx: q.rx * .35, ry: q.ry * .3, rot: rnd(0, 3) });
+  }
+}
+// Drifting islands move in real time; a ball lying on one is carried along
+function moverAt(x, y) { return hole && hole.movers ? hole.movers.find(m => inEll(m.e, x, y, m.pad)) : null; }
+function placeMovers(t) {
+  hole.movers.forEach(m => { const k = Math.sin(m.w * t + m.ph) * m.A; m.e.x = m.x0 + m.ax * k; m.e.y = m.y0 + m.ay * k; });
+  if (hole.pinOff) { hole.pin.x = hole.green.x + hole.pinOff.x; hole.pin.y = hole.green.y + hole.pinOff.y; }
+}
+function updateMovers() {
+  if (!hole || !hole.movers || !hole.movers.length) return;
+  const carry = ball && ball.z <= .01 && state !== 'flight' ? moverAt(ball.x, ball.y) : null;
+  hole.movers.forEach(m => {
+    const k = Math.sin(m.w * tNow + m.ph) * m.A, nx = m.x0 + m.ax * k, ny = m.y0 + m.ay * k;
+    if (m === carry) { ball.x += nx - m.e.x; ball.y += ny - m.e.y; }
+    m.e.x = nx; m.e.y = ny;
+  });
+  if (hole.pinOff) { hole.pin.x = hole.green.x + hole.pinOff.x; hole.pin.y = hole.green.y + hole.pinOff.y; }
 }
 function gust(i) {
   const g = hole.gusts[Math.min(i, hole.gusts.length - 1)], a = g.a, s = g.s;
@@ -601,6 +667,20 @@ function fwDist(x, y, fw = hole.fw) {
   return best;
 }
 function surf(x, y) {
+  if (hole.ww) {
+    const g = hole.green;
+    if (inEll(g, x, y)) return 'green';
+    if (inEll(g, x, y, 2.5)) return 'fringe';
+    if (inEll(g, x, y, hole.gpad)) return 'rough';
+    if (inEll(g, x, y, hole.gpad + 1)) return 'beach';
+    if (Math.abs(x) < 4 && y > -3 && y < 3) return 'tee';
+    for (const b of hole.bunkers) if (inEll(b, x, y)) return 'bunker';
+    const land = hole.land;
+    for (const q of land) if (inEll(q, x, y)) return 'fairway';
+    for (const q of land) if (inEll(q, x, y, 1.4)) return 'rough';
+    for (const q of land) if (inEll(q, x, y, 2.6)) return 'beach';
+    return 'water';
+  }
   const dc = fwDist(x, y, hole.cor);
   if (hole.sea && dc > hole.se && seaSide(x, y)) return dc < hole.se + hole.bw ? 'beach' : 'water';
   if (dc > CORR) return 'ob';
@@ -624,15 +704,18 @@ const LIE_ERR = { rough: [.86, 1, 3], waste: [.84, 1, 3.5], beach: [.78, 1, 4], 
 function pickClub() {
   const d = pinDist(ball.x, ball.y), s = surf(ball.x, ball.y);
   if (s === 'green' || (s === 'fringe' && d < 24)) return { id: 'putter', name: 'Putter', putt: true, max: clamp(d * 1.8, 3, 32), roll: 0 };
+  // play the distance the wind makes it: headwind adds metres, tailwind takes them away
+  const ux = (hole.pin.x - ball.x) / d, uy = (hole.pin.y - ball.y) / d;
+  const along = (wind.x * ux + wind.y * uy) * (has('wind') ? .3 : 1);
+  const de = Math.max(5, d - along * 5);
   // water right in front of the pin: take a high, soft-landing club that has to carry all the way
-  if (d <= 180 && !LIE_ERR[s] || d <= 120) {
-    const ux = (hole.pin.x - ball.x) / d, uy = (hole.pin.y - ball.y) / d;
+  if (de <= 215 && !LIE_ERR[s] || de <= 140) {
     for (let k = 6; k <= 42; k += 6) if (k < d && surf(hole.pin.x - ux * k, hole.pin.y - uy * k) === 'water')
-      return { id: 'wedge', name: d > 95 ? 'Hohes Eisen' : 'Wedge', loft: 46 * D2R, max: clamp(d * 1.3, 30, 185), roll: 2 };
+      return { id: 'wedge', name: de > 95 ? 'Hohes Eisen' : 'Wedge', loft: 46 * D2R, max: clamp(de * 1.35, 30, 240), roll: 2 };
   }
-  if (d > 165 && !LIE_ERR[s]) return { id: 'driver', name: 'Driver', loft: 18 * D2R, max: 190, roll: 55 };
-  if (d > 85) return { id: 'iron', name: 'Eisen', loft: 30 * D2R, max: 160, roll: 18 };
-  return { id: 'wedge', name: 'Wedge', loft: 48 * D2R, max: clamp(d * 1.6, 30, 95), roll: 4 };
+  if (de > 165 && !LIE_ERR[s]) return { id: 'driver', name: 'Driver', loft: 18 * D2R, max: 190, roll: 55 };
+  if (de > 85) return { id: 'iron', name: 'Eisen', loft: 30 * D2R, max: 170, roll: 18 };
+  return { id: 'wedge', name: 'Wedge', loft: 48 * D2R, max: clamp(de * 1.7, 30, 120), roll: 4 };
 }
 function clubReach(p = turn) {
   if (club.putt) return club.max;
@@ -640,7 +723,7 @@ function clubReach(p = turn) {
   return club.max * (has('kraft', p) ? 1.2 : 1) * lie;
 }
 function launch(b, power, ang) {
-  b.vx = b.vy = b.vz = 0; b.side = 0; b.back = 0; b.spun = false; b.first = true; b.wind = { x: wind.x, y: wind.y };
+  b.vx = b.vy = b.vz = 0; b.side = 0; b.back = 0; b.spun = false; b.first = true; b.skipped = false; b.loft = club.loft || 0; b.wind = { x: wind.x, y: wind.y };
   if (club.putt) {
     const D = power * club.max, v = Math.sqrt(2 * FRIC[b.lie === 'fringe' ? 'fringe' : 'green'] * D);
     b.vx = v * Math.sin(ang); b.vy = v * Math.cos(ang); b.z = 0; b.first = false; b.putt = true;
@@ -679,6 +762,9 @@ function physics(b, dt, p) {
     if (b.z <= 0) {
       b.z = 0;
       const s = surf(b.x, b.y);
+      if (s === 'water' && has('skip', p) && !b.skipped && Math.hypot(b.vx, b.vy) > 6) {
+        b.skipped = true; b.z = .01; b.vz = Math.abs(b.vz) * .3 + 4; b.vx *= .85; b.vy *= .85; return 'skip';
+      }
       if (s === 'water' || s === 'ob') return s;
       if (pinDist(b.x, b.y) < holeR(p) && Math.hypot(b.vx, b.vy) < 9) { b.x = hole.pin.x; b.y = hole.pin.y; return 'holed'; }
       ev = 'bounce';
@@ -687,7 +773,7 @@ function physics(b, dt, p) {
         if (b.vz < .6) b.vz = 0;
       } else b.vz = 0;
       if (b.first) {
-        const f = clamp(1 - .95 * b.back, -.6, 1.9) * (has('soft', p) ? .65 : 1);
+        const f = clamp(1 - .95 * b.back, -.6, 1.9) * (has('soft', p) ? .65 : 1) * (b.loft >= 44 * D2R ? .35 : 1);
         b.vx *= f; b.vy *= f; b.first = false;
         if (!has('spin', p)) b.side *= .15;
         ev = 'first';
@@ -717,16 +803,27 @@ function physics(b, dt, p) {
 function preview(power) {
   const b = { x: ball.x, y: ball.y, z: 0, lie: ball.lie };
   launch(b, power, aimAng);
-  for (let i = 0; i < 2400; i++) {
+  // follows the ball to where it stops: x/y = first landing, rx/ry = resting point, ev = final outcome
+  let land = null;
+  const moving = hole.movers && hole.movers.length;
+  try {
+  for (let i = 0; i < 3000; i++) {
+    if (moving && i % 4 === 0) placeMovers(tNow + i / 60 / TS);   // islands keep drifting while the ball flies
     const ev = physics(b, 1 / 60, turn);
-    if (b.putt ? ev === 'rest' || ev === 'holed' || ev === 'water' || ev === 'ob' : ev === 'first' || ev === 'water' || ev === 'ob' || ev === 'holed') return { x: b.x, y: b.y, ev };
+    if (ev === 'first' && !land) land = { x: b.x, y: b.y };
+    if (ev === 'water' || ev === 'ob' || ev === 'holed' || ev === 'rest') {
+      if (!land) land = { x: b.x, y: b.y };
+      return { x: land.x, y: land.y, ev, rx: b.x, ry: b.y };
+    }
   }
   return null;
+  } finally { if (moving) placeMovers(tNow); }
 }
 
 /* ---------- Turn flow ---------- */
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function startGame(names, cfg) {
+  if (cfg.theme === 'A') cfg.holes = Math.min(cfg.holes, ATLANTIS.length);
   course = cfg; ROUNDS = cfg.holes;
   mode = names.length > 1 ? cfg.mode : 'stroke';
   players = names; scores = names.map(() => Array(ROUNDS).fill(null));
@@ -737,6 +834,7 @@ function startGame(names, cfg) {
   while (pars.length < ROUNDS) { pars.push(...shuffle([3, 4, 5])); holeThemes.push(...(course.theme === 'M' ? shuffle(['P', 'K', 'W', 'D']) : [course.theme])); }
   pars.length = ROUNDS; holeThemes.length = ROUNDS;
   if (course.theme === 'C') pars = CHAMP.slice(0, ROUNDS).map(c => c.par);
+  if (course.theme === 'A') pars = ATLANTIS.slice(0, ROUNDS).map(c => c.par);
   playOrder = names.map((_, i) => i); oi = 0; turn = playOrder[0];
   $('board').classList.toggle('many', ROUNDS > 4);
   newHole();
@@ -757,7 +855,7 @@ function showIntro() {
   $('introTitle').textContent = (hole.spec ? hole.spec.name + ' · ' : '') + 'Par ' + hole.par + ' · ' + hole.L + ' m';
   const dg = hole.spec ? '' : { left: ' Dogleg nach links.', right: ' Dogleg nach rechts.', double: ' Doppel-Dogleg.' }[hole.dog] || '';
   const sea2 = hole.spec ? (hole.sea ? ' Das Wasser liegt ' + (hole.sea < 0 ? 'links.' : 'rechts.') : '') : sea;
-  const ord = round > 0 && NP > 1 ? ' beginnt (wenigste Schläge am Vorloch). Reihenfolge: ' + playOrder.map(i => players[i]).join(' → ') + '.' : ' beginnt.';
+  const ord = ' beginnt.';
   $('introText').textContent = hz + sea2 + dg + ' Wind: ' + fmt(baseWind.s) + ' m/s ' + windDir(baseWind.a) + ', mit Böen. ' + players[turn] + ord;
   $('intro').hidden = false; updateHud();
 }
@@ -773,7 +871,16 @@ function nextStroke(first) {
   ball.trail = []; ball.vx = ball.vy = ball.vz = 0; ball.z = 0;
   ball.lie = surf(ball.x, ball.y);
   lastPos = { x: ball.x, y: ball.y };
+  const lm = moverAt(ball.x, ball.y);
+  if (lm) { lastPos.m = lm; lastPos.ox = ball.x - lm.e.x; lastPos.oy = ball.y - lm.e.y; }
   club = pickClub();
+  if (hole.ww && !club.putt) {
+    // Atlantis: every full shot is a high, soft-landing ball, sized to the next piece of land in reach
+    club = { id: 'wedge', name: 'Hohes Eisen', loft: 46 * D2R, max: 230, roll: 2 };
+    const tg = autoTarget(), ux = (tg.x - ball.x) / (tg.d || 1), uy = (tg.y - ball.y) / (tg.d || 1);
+    const de = Math.max(5, tg.d - (wind.x * ux + wind.y * uy) * (has('wind') ? .3 : 1) * 5);
+    club.max = clamp(de * 1.35, 30, 230); if (club.max <= 120) club.name = 'Wedge';
+  }
   aimTarget = autoTarget();
   aimAng = Math.atan2(aimTarget.x - ball.x, aimTarget.y - ball.y);
   const boe = !first && gust(strokes);
@@ -858,7 +965,8 @@ function afterShot(kind) {
     say((kind === 'water' ? 'Wasser! ' : 'Aus! ') + (pen ? 'Strafschlag, ' : 'Freischlag, ') + 'zurück zur alten Stelle.');
     renderBoard();
     return setTimeout(() => {
-      ball.x = lastPos.x; ball.y = lastPos.y;
+      if (lastPos.m) { ball.x = lastPos.m.e.x + lastPos.ox; ball.y = lastPos.m.e.y + lastPos.oy; }
+      else { ball.x = lastPos.x; ball.y = lastPos.y; }
       if (strokes >= MAX_STROKES) return holeDone(true);
       nextStroke(false);
     }, 1400);
@@ -904,8 +1012,6 @@ function nextTurn() {
   if (oi >= NP) {
     const prev = round; round++;
     if (round >= ROUNDS) return gameOver();
-    // stable sort: ties keep the order they teed off in on the previous hole
-    playOrder = playOrder.slice().sort((a, b) => scores[a][prev] - scores[b][prev]);
     oi = 0; turn = playOrder[0];
     shopIdx = 0; openShop(); return;
   }
@@ -978,6 +1084,7 @@ function step(dt) {
   const ev = physics(ball, dt, turn);
   if (ev === 'first') { sLand(); if (state === 'flight') { state = 'roll'; if (!ball.spun) say('Rollt …'); } }
   else if (ev === 'bounce' || ev === 'tree') sLand();
+  else if (ev === 'skip') { noise(.15, 1500, .3); say('Flitsch! Der Ball springt übers Wasser'); }
   else if (ev === 'water' || ev === 'ob' || ev === 'holed' || ev === 'rest') return afterShot(ev);
   if (Math.random() < .5) { ball.trail.push({ x: ball.x, y: ball.y, z: ball.z }); if (ball.trail.length > 500) ball.trail.shift(); }
 }
@@ -1014,10 +1121,29 @@ function camera() {
   return { s, top, ox: W / 2 - cam.cx * s, oy: H - BOT + cam.bottom * s };
 }
 function ellipse(e, pad = 0) { ctx.beginPath(); ctx.ellipse(e.x, e.y, e.rx + pad, e.ry + pad, e.rot || 0, 0, Math.PI * 2); }
+function drawWaterWorld(px, y0, y1) {
+  const h = hole, T = h.theme, bb = h.bb;
+  ctx.fillStyle = T.ground; ctx.fillRect(bb.x0 - 400, bb.y0 - 400, bb.x1 - bb.x0 + 800, bb.y1 - bb.y0 + 800);
+  ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1.3 * px;
+  for (let y = Math.floor(y0 / 9) * 9; y < y1; y += 9) {
+    ctx.beginPath();
+    for (let x = bb.x0 - 60; x < bb.x1 + 60; x += 3) ctx.lineTo(x, y + Math.sin(x * .18 + tNow * 1.6 + y * .7) * .9);
+    ctx.stroke();
+  }
+  const movers = h.movers.filter(m => !m.green).map(m => m.e), land = h.pads.concat(movers);
+  // wake behind the drifting islands
+  h.movers.forEach(m => { if (m.green) return; const v = Math.cos(m.w * tNow + m.ph); ellipse({ x: m.e.x - m.ax * v * 4, y: m.e.y - m.ay * v * 4, rx: m.e.rx + 5, ry: m.e.ry + 4, rot: m.e.rot }); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fill(); });
+  land.forEach(q => { ellipse(q, 2.6); ctx.fillStyle = '#e6d39c'; ctx.fill(); });
+  land.forEach(q => { ellipse(q, 1.4); ctx.fillStyle = T.rough; ctx.fill(); });
+  land.forEach(q => { ellipse(q); ctx.fillStyle = T.fair; ctx.fill(); });
+  movers.forEach(q => { ellipse(q, -1.5); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2 * px; ctx.setLineDash([3 * px, 3 * px]); ctx.stroke(); ctx.setLineDash([]); });
+}
 function drawWorld(s, y0, y1) {
   const h = hole, px = 1 / s;
   const bb = h.bb, T = h.theme;
   const poly = (pts) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
+  if (h.ww) drawWaterWorld(px, y0, y1);
+  else {
   ctx.fillStyle = T.ground; ctx.fillRect(bb.x0 - 400, bb.y0 - 400, bb.x1 - bb.x0 + 800, bb.y1 - bb.y0 + 800);
   poly(h.corPoly);
   ctx.save(); ctx.fillStyle = h.roughCol || T.rough; ctx.fill('nonzero'); ctx.clip('nonzero');
@@ -1043,6 +1169,7 @@ function drawWorld(s, y0, y1) {
   ctx.fillStyle = 'rgba(255,255,255,.06)';
   for (let y = Math.floor(y0 / 8) * 8; y < y1; y += 8) ctx.fillRect(bb.x0, y, bb.x1 - bb.x0, 4);
   ctx.restore();
+  }
   ctx.fillStyle = '#6cb95c'; ctx.fillRect(-4, -3, 8, 6);
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-3, 1.5, 2.2 * px, 0, 7); ctx.arc(3, 1.5, 2.2 * px, 0, 7); ctx.fill();
   h.water.forEach(w => {
@@ -1054,6 +1181,7 @@ function drawWorld(s, y0, y1) {
     ctx.restore();
   });
   const g = h.green;
+  if (h.gpad) { ellipse(g, h.gpad + 1); ctx.fillStyle = '#e6d39c'; ctx.fill(); ellipse(g, h.gpad); ctx.fillStyle = T.rough; ctx.fill(); }
   h.water.forEach(w => { if (w.pad > 2.5) { ellipse(g, w.pad + .6); ctx.fillStyle = T.shore; ctx.fill(); ellipse(g, w.pad); ctx.fillStyle = h.roughCol || T.rough; ctx.fill(); } });
   ellipse(g, 2.5); ctx.fillStyle = T.fringe; ctx.fill();
   ctx.save(); ellipse(g); ctx.fillStyle = T.green; ctx.fill(); ctx.clip();
@@ -1126,12 +1254,17 @@ function drawWorld(s, y0, y1) {
     ctx.setLineDash([]); ctx.fillStyle = 'rgba(255,255,255,.85)';
     ctx.beginPath(); ctx.moveTo(tx + sx * 8 * px, ty + cy * 8 * px); ctx.lineTo(tx + cy * 5 * px, ty - sx * 5 * px); ctx.lineTo(tx - cy * 5 * px, ty + sx * 5 * px); ctx.fill();
     ctx.restore();
-    if (has('scope') && drag && charge > .02) {
+    if (drag && charge > .02) {   // scope: standard equipment for everyone
       const pr = preview(charge);
       if (pr) {
         const r = 6 * px; ctx.strokeStyle = pr.ev === 'water' || pr.ev === 'ob' ? '#ff6b5e' : '#ffd23f'; ctx.lineWidth = 2.5 * px;
         ctx.beginPath(); ctx.moveTo(pr.x - r, pr.y - r); ctx.lineTo(pr.x + r, pr.y + r); ctx.moveTo(pr.x - r, pr.y + r); ctx.lineTo(pr.x + r, pr.y - r); ctx.stroke();
         ctx.beginPath(); ctx.arc(pr.x, pr.y, r * 1.6, 0, 7); ctx.stroke();
+        if (Math.hypot(pr.rx - pr.x, pr.ry - pr.y) > 1.5) {   // where it rolls to
+          ctx.save(); ctx.setLineDash([3 * px, 3 * px]); ctx.lineWidth = 1.6 * px;
+          ctx.beginPath(); ctx.moveTo(pr.x, pr.y); ctx.lineTo(pr.rx, pr.ry); ctx.stroke(); ctx.restore();
+          ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(pr.rx, pr.ry, 3.2 * px, 0, 7); ctx.fill();
+        }
       }
     }
   }
@@ -1190,6 +1323,7 @@ function render() {
 let last = performance.now(), acc = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; tNow += dt; camDt = dt;
+  updateMovers();
   if (state === 'flight' || state === 'roll') {
     acc += dt * TS; const h = 1 / 120;
     while (acc > h) { step(h); acc -= h; if (state !== 'flight' && state !== 'roll') { acc = 0; break; } }
@@ -1268,8 +1402,8 @@ function renderNames() {
 }
 $('npOpts').addEventListener('change', renderNames);
 renderNames();
-const COURSE_NAMES = { 'C9-2026': 'Championship', 'K9-1207': 'Möwenklippe', 'P6-3141': 'Eichenpark', 'W6-2718': 'Tannenschlucht', 'D3-5772': 'Oase Dorado', 'M9-8080': 'Grand Tour' };
-const TDESC = { C: 'Championship: 9 einzigartige, sehr schwere Löcher mit Inselgrün, Fairway-Inseln, Wasser auf ganzer Länge, 90-Grad-Dogleg, Waldschneise, Bunkermeer und mehr. Kleine, schnelle Grüns.', P: 'Park: breite Fairways, Bäume, Teiche.', K: 'Küste: Meer an einer Seite, Strand, Dünen und viel Wind.', W: 'Wald: enge Fairways, viele Bäume und Doglegs, wenig Wind.', D: 'Wüste: Sand statt Rough, Kakteen und Oasen.', M: 'Mix: jedes Loch in einer anderen Landschaft.' };
+const COURSE_NAMES = { 'A6-3000': 'Atlantis', 'C9-2026': 'Championship', 'K9-1207': 'Möwenklippe', 'P6-3141': 'Eichenpark', 'W6-2718': 'Tannenschlucht', 'D3-5772': 'Oase Dorado', 'M9-8080': 'Grand Tour' };
+const TDESC = { A: 'Atlantis: noch schwerer als Championship. Fast nur Wasser, Fairway-Stücke mit Ausbuchtungen und Engstellen, treibende Inseln und ein Grün, das selbst treibt. 6 Löcher.', C: 'Championship: 9 einzigartige, sehr schwere Löcher mit Inselgrün, Fairway-Inseln, Wasser auf ganzer Länge, 90-Grad-Dogleg, Waldschneise, Bunkermeer und mehr. Kleine, schnelle Grüns.', P: 'Park: breite Fairways, Bäume, Teiche.', K: 'Küste: Meer an einer Seite, Strand, Dünen und viel Wind.', W: 'Wald: enge Fairways, viele Bäume und Doglegs, wenig Wind.', D: 'Wüste: Sand statt Rough, Kakteen und Oasen.', M: 'Mix: jedes Loch in einer anderen Landschaft.' };
 function chosen(name, def) { const c = document.querySelector('input[name="' + name + '"]:checked'); return c ? c.value : def; }
 function updateCourseUI() {
   const v = $('course').value, named = v !== 'random' && v !== 'code';
@@ -1297,7 +1431,7 @@ $('setupForm').addEventListener('submit', e => {
     cfg = { theme: chosen('theme', 'P'), holes: hc ? +hc.value : 3, seed: 10000 + Math.floor(Math.random() * 89999), name: '' };
   } else {
     const c = parseCode(cv === 'code' ? $('codeIn').value : cv);
-    if (!c) { $('courseInfo').textContent = 'Dieser Code passt nicht. Er sieht so aus: Buchstabe (P, K, W, D, M oder C), Lochanzahl, Bindestrich, Zahl, z. B. K9-48213.'; $('codeIn').focus(); return; }
+    if (!c) { $('courseInfo').textContent = 'Dieser Code passt nicht. Er sieht so aus: Buchstabe (P, K, W, D, M, C oder A), Lochanzahl, Bindestrich, Zahl, z. B. K9-48213.'; $('codeIn').focus(); return; }
     cfg = { ...c, name: COURSE_NAMES[cv] || '' };
   }
   cfg.mode = chosen('mode', 'stroke');
@@ -1317,7 +1451,7 @@ window.addEventListener('resize', resize);
 resize();
 // Background course behind the start screen
 course = { theme: 'K', holes: 1, seed: 1207, name: '' }; pars = [4]; holeThemes = ['K']; round = 0; newHole();
-window.__fg = { get ball() { return ball; }, get hole() { return hole; }, get state() { return state; }, get strokes() { return strokes; }, upg: () => upg, coins: () => coins, regen: () => { newHole(); return hole; }, surf: (x, y) => surf(x, y) };
+window.__fg = { get ball() { return ball; }, get hole() { return hole; }, get state() { return state; }, get strokes() { return strokes; }, upg: () => upg, coins: () => coins, regen: () => { newHole(); return hole; }, surf: (x, y) => surf(x, y), prev: c => preview(c), get aim() { return aimAng; }, set aim(a) { aimAng = a; }, get charge() { return charge; }, phys: (b, dt) => physics(b, dt, turn), launch: (b, c) => launch(b, c, aimAng) };
 requestAnimationFrame(frame);
 })();
 </script>
