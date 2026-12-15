@@ -177,11 +177,15 @@ button.go:active{transform:translateY(1px)}
         <option value="random">Zufallsplatz</option>
         <option value="K9-1207">Möwenklippe · Küste · 9 Löcher</option>
         <option value="P6-3141">Eichenpark · Park · 6 Löcher</option>
+        <option value="P9-3141">Eichenpark · Park · 9 Löcher</option>
         <option value="W6-2718">Tannenschlucht · Wald · 6 Löcher</option>
+        <option value="W9-2718">Tannenschlucht · Wald · 9 Löcher</option>
         <option value="D3-5772">Oase Dorado · Wüste · 3 Löcher</option>
+        <option value="D9-5772">Oase Dorado · Wüste · 9 Löcher</option>
         <option value="M9-8080">Grand Tour · alle Landschaften · 9 Löcher</option>
         <option value="C9-2026">Championship · 9 Signature-Löcher · sehr schwer</option>
         <option value="A6-3000">Atlantis · 6 Wasser-Löcher · sehr schwer</option>
+        <option value="A9-3000">Atlantis · 9 Wasser-Löcher · sehr schwer</option>
         <option value="code">Platz-Code eingeben …</option>
       </select>
       <input class="codein" id="codeIn" maxlength="12" placeholder="z. B. K9-48213" aria-label="Platz-Code" autocomplete="off" hidden>
@@ -369,8 +373,30 @@ const ATLANTIS = [
   { sp: 'archipelago', par: 4, L: [330, 360], name: 'Archipel', txt: 'Dogleg über eine Kette von Inseln.', land: [[0, .1]], isles: [.22, .34, .46, .58, .7, .82], isleR: [11, 14], force: { turns: [60], legs: [.5] } },
   { sp: 'lagoon', par: 3, L: [185, 205], name: 'Lagune', txt: 'Das Grün liegt in einer Lagune, davor eine Landzunge zum Vorlegen.', land: [[0, .18], [.5, .66]] },
   { sp: 'maelstrom', par: 5, L: [500, 530], name: 'Mahlstrom', txt: 'Doppel-Dogleg aus buchtigen Fairway-Stücken, dazwischen Inseln und Sturm.', land: [[0, .2], [.36, .52], [.7, .86]], isles: [.28, .62], isleR: [12, 15], force: { turns: [55, 55], legs: [.34, .32] }, storm: true },
+  { sp: 'atoll', par: 4, L: [350, 375], name: 'Atoll', txt: 'Zwei große Atoll-Inseln sind die einzigen Landezonen vor dem Inselgrün.', land: [[0, .12]], isles: [.36, .64], isleR: [19, 23] },
+  { sp: 'causeway', par: 5, L: [480, 510], name: 'Damm', txt: 'Ein schmaler, gewundener Damm führt durchs Wasser bis zum Grün.', land: [[0, .9]], wb: .4, wa: .35 },
+  { sp: 'poseidon', par: 4, L: [410, 435], name: 'Poseidons Finale', txt: 'Scharfes Dogleg im Sturm über zwei Inseln, am Ende ein kleines Inselgrün.', land: [[0, .14], [.44, .58]], isles: [.3, .74], isleR: [11, 14], force: { turns: [72], legs: [.52] }, storm: true },
 ];
 let playOrder = [], oi = 0, playoff = 0, playoffWinner = null;
+// Extra features that make ordinary holes different from each other; a seeded deck per course spreads them out
+const FEATURES = {
+  loneTree: 'Ein alter, hoher Baum steht mitten im Fairway.',
+  crossBunkers: 'Eine Bunkerreihe liegt quer über dem Fairway.',
+  diagonalCreek: 'Ein Bach kreuzt das Fairway schräg.',
+  narrow: 'Sehr schmales Fairway.',
+  wide: 'Breites Fairway, hier darf der Driver fliegen.',
+  islandGreen: 'Inselgrün!',
+  tinyGreen: 'Winziges Grün.',
+  bigGreen: 'Riesiges Grün mit langen Putts.',
+  potBunkers: 'Topfbunker lauern in der Landezone.',
+  split: 'Geteiltes Fairway: ein Teich in der Mitte, links oder rechts vorbei.',
+  waste: 'Ein langes Sandfeld begleitet das Fairway.',
+  backWater: 'Wasser hinter dem Grün, also nicht zu lang schlagen.',
+  treeAlley: 'Eine Baumallee säumt das Fairway eng.',
+  fastGreen: 'Schnelles, stark geneigtes Grün.',
+};
+const FEAT_CONFLICT = [['narrow', 'wide'], ['tinyGreen', 'bigGreen'], ['split', 'narrow'], ['islandGreen', 'backWater'], ['islandGreen', 'bigGreen'], ['islandGreen', 'tinyGreen']];
+let featureDeck = [];
 let course = { theme: 'P', holes: 3, seed: 1, name: '' }, holeThemes = [], mode = 'stroke', points = [], holeWinner = [];
 function courseCode() { return course.theme + course.holes + '-' + course.seed; }
 function parseCode(t) {
@@ -481,6 +507,20 @@ function newHole() {
   const spec = T.key === 'C' ? CHAMP[round % CHAMP.length] : T.key === 'A' ? ATLANTIS[round % ATLANTIS.length] : null, sp = spec ? spec.sp : '';
   if (sp === 'chute') { CORR = 21; FWH = 8; }
   const par = spec ? spec.par : pars[round] || 4, L0 = spec ? Math.round(rnd(spec.L[0], spec.L[1])) : holeLength(par);
+  const feats = [];
+  if (!spec && featureDeck.length) {
+    const nd = featureDeck.length, want = par === 3 ? 1 + (rng() < .4 ? 1 : 0) : 2;
+    if (par === 3 && rng() < .3) feats.push('islandGreen');
+    for (let k = 0; k < 4 && feats.length < want; k++) {
+      let f = featureDeck[(round * 2 + k) % nd];
+      if (f === 'islandGreen' && par !== 3) continue;
+      if (feats.includes(f) || FEAT_CONFLICT.some(([a, b]) => (f === a && feats.includes(b)) || (f === b && feats.includes(a)))) continue;
+      feats.push(f);
+    }
+  }
+  const has2 = f => feats.includes(f);
+  if (has2('narrow')) FWH *= .65;
+  if (has2('wide')) FWH *= 1.35;
   const force = !spec ? null : spec.force ? spec.force : sp === 'corner' ? { turns: [rnd(85, 95)], legs: [.56] } : sp === 'snake' ? { turns: [rnd(62, 72), rnd(62, 72)], legs: [.33, .3] } : { straight: true };
   const cl = centerline(par, L0, T.dog, force), fw = cl.fw, N = fw.length - 1;
   const endDir = fwDirAt(fw, N);
@@ -488,12 +528,15 @@ function newHole() {
   let L = 0; for (let i = 0; i < N; i++) L += Math.hypot(fw[i + 1].x - fw[i].x, fw[i + 1].y - fw[i].y); L = Math.round(L + 5);
   const green = spec ? { x: gc.x + rnd(-1, 1), y: gc.y + rnd(-1, 1), rx: rnd(10, 12), ry: rnd(8.5, 10), rot: rnd(-.4, .4) }
                      : { x: gc.x + rnd(-2, 2), y: gc.y + rnd(-1.5, 2), rx: rnd(13, 16), ry: rnd(11, 13.5), rot: rnd(-.4, .4) };
-  const pin = { x: green.x + rnd(-4, 4), y: green.y + rnd(-3, 3) };
+  if (has2('tinyGreen')) { green.rx *= .65; green.ry *= .65; }
+  if (has2('bigGreen')) { green.rx *= 1.35; green.ry *= 1.3; }
+  if (has2('islandGreen')) { green.rx += 1; green.ry += 1; }
+  const pin = { x: green.x + rnd(-green.rx * .3, green.rx * .3), y: green.y + rnd(-green.ry * .3, green.ry * .3) };
   const cor = [{ x: 0, y: -12 }, ...fw];
   for (let k = 1; k <= 6; k++) cor.push({ x: fw[N].x + endDir.x * 6 * k, y: fw[N].y + endDir.y * 6 * k });
   const bunkers = [];
   const a0 = rnd(0, Math.PI * 2);
-  (sp === 'island' || sp === 'peninsula' || T.ww ? [] : [0, rnd(2, 3.6)]).forEach(off => {
+  (sp === 'island' || sp === 'peninsula' || T.ww || has2('islandGreen') ? [] : [0, rnd(2, 3.6)]).forEach(off => {
     const ang = a0 + off;
     bunkers.push({ x: green.x + Math.cos(ang) * (green.rx + 2.5), y: green.y + Math.sin(ang) * (green.ry + 2.5), rx: rnd(4.5, 6.5), ry: rnd(2.6, 3.8), rot: ang + Math.PI / 2 });
   });
@@ -545,17 +588,31 @@ function newHole() {
     const i = Math.round(N * .45), p = fw[i], d = fwDirAt(fw, i);
     water.push({ x: p.x, y: p.y, rx: 22, ry: 9, rot: Math.atan2(d.ny, d.nx) + rnd(-.2, .2) });
   }
+  // ---- extra features ----
+  const featTrees = [], at = f => { const i = clamp(Math.round(N * f), 1, N - 1); return { i, p: fw[i], d: fwDirAt(fw, i) }; };
+  const tr = () => T.tree === 'cactus' ? rnd(1.6, 2.2) : rnd(2.3, 3);
+  if (has2('islandGreen')) water.push({ x: green.x, y: green.y, rx: green.rx + 22, ry: green.ry + 22, rot: green.rot, island: true, pad: 7 });
+  if (has2('backWater')) water.push({ x: green.x + endDir.x * (green.ry + 13), y: green.y + endDir.y * (green.ry + 13), rx: 34, ry: 9, rot: nrmAng(endDir) });
+  if (has2('split')) { const { p, d } = at(rnd(.5, .62)); water.push({ x: p.x, y: p.y, rx: rnd(26, 34), ry: FWH - 6, rot: d.ang }); }
+  if (has2('diagonalCreek')) { const { p, d } = at(rnd(.38, .55)); water.push({ x: p.x, y: p.y, rx: CORR + 12, ry: 3.4, rot: nrmAng(d) + (rng() < .5 ? -1 : 1) * rnd(.45, .7) }); }
+  if (has2('crossBunkers')) { const { p, d } = at(rnd(.55, .7)); for (let k = -2; k <= 2; k++) bunkers.push({ x: p.x + d.nx * k * 6.5, y: p.y + d.ny * k * 6.5, rx: 3.4, ry: 2.4, rot: d.ang + rnd(-.3, .3) }); }
+  if (has2('potBunkers')) for (let k = 0; k < 6; k++) { const { p, d } = at(rnd(.4, .78)), o = rnd(-FWH, FWH); bunkers.push({ x: p.x + d.nx * o, y: p.y + d.ny * o, rx: 2.1, ry: 2.1, rot: 0 }); }
+  if (has2('waste')) { const { p, d } = at(.5), sd = rng() < .5 ? -1 : 1; bunkers.push({ x: p.x + d.nx * sd * (FWH + 6), y: p.y + d.ny * sd * (FWH + 6), rx: rnd(40, 55), ry: 6.5, rot: d.ang }); }
+  if (has2('loneTree')) { const { p, d } = at(rnd(.55, .68)), o = rnd(-3, 3); featTrees.push({ x: p.x + d.nx * o, y: p.y + d.ny * o, r: T.tree === 'cactus' ? 2.6 : rnd(4.2, 5), h: 18 }); }
+  if (has2('treeAlley')) for (let f = .28; f <= .72; f += .045) { const { p, d } = at(f); [-1, 1].forEach(sd => featTrees.push({ x: p.x + d.nx * sd * (FWH + 3.5), y: p.y + d.ny * sd * (FWH + 3.5), r: tr(), h: 12 })); }
   const xs = cor.map(p => p.x), ys = cor.map(p => p.y);
   const bb = { x0: Math.min(...xs) - CORR, x1: Math.max(...xs) + CORR, y0: Math.min(...ys) - CORR, y1: Math.max(...ys) + CORR };
   hole = { L, par, pin, green, fw, cor, bunkers, water, trees: [], deco: [], kind, dog: cl.kind, bb, theme: T, sea: 0, se: CORR, bw: 9, spec, movers: [] };
+  hole.feats = feats;
   if (T.ww) buildWaterWorld(hole, spec, fw, N, endDir);
   if (T.sea || sp === 'finale' || sp === 'waterside') { hole.sea = rng() < .5 ? -1 : 1; if (hole.sea < 0) bb.x0 -= 120; else bb.x1 += 120; }
   if (sp === 'waterside') { hole.se = FWH + 5; hole.bw = 0; }
   if (sp === 'sahara') { hole.roughSurf = 'waste'; hole.roughCol = '#dbbb82'; }
-  const sa = rnd(0, Math.PI * 2), sm = spec ? rnd(.3, .6) : rnd(.15, .45);
+  const sa = rnd(0, Math.PI * 2), sm = spec || has2('fastGreen') ? rnd(.38, .62) : rnd(.15, .45);
   hole.slope = { x: Math.sin(sa) * sm, y: Math.cos(sa) * sm, a: sa, m: sm };
   const trees = hole.trees, deco = hole.deco;
   palms.forEach(t => trees.push(t));
+  featTrees.forEach(t => { if (!water.some(w => inEll(w, t.x, t.y, t.r))) trees.push(t); });
   const inWater = t => water.some(w => inEll(w, t.x, t.y, t.r));
   const nT = Math.round(L / 18 * T.trees * (sp === 'chute' ? 4 : 1));
   for (let k = 0; k < nT; k++) {
@@ -601,7 +658,7 @@ function buildWaterWorld(h, spec, fw, N, endDir) {
   (spec.land || []).forEach(([a, b]) => {
     const i0 = Math.round(N * a), i1 = Math.round(N * b), ph = rnd(0, 6), ph2 = rnd(0, 6);
     for (let i = i0; i <= i1; i += 2) {
-      const d = fwDirAt(fw, i), w = FWH * (.8 + .9 * Math.abs(Math.sin(i * .45 + ph))), off = Math.sin(i * .3 + ph2) * 5;
+      const d = fwDirAt(fw, i), w = FWH * ((spec.wb ?? .8) + (spec.wa ?? .9) * Math.abs(Math.sin(i * .45 + ph))), off = Math.sin(i * .3 + ph2) * (spec.wb ? 3 : 5);
       h.pads.push({ x: fw[i].x + d.nx * off, y: fw[i].y + d.ny * off, rx: w, ry: w, rot: 0 });
       if (rng() < .4) { // a bulge sticking out to one side
         const sd = rng() < .5 ? -1 : 1, r = rnd(6, 11);
@@ -835,6 +892,7 @@ function startGame(names, cfg) {
   pars.length = ROUNDS; holeThemes.length = ROUNDS;
   if (course.theme === 'C') pars = CHAMP.slice(0, ROUNDS).map(c => c.par);
   if (course.theme === 'A') pars = ATLANTIS.slice(0, ROUNDS).map(c => c.par);
+  featureDeck = shuffle(Object.keys(FEATURES));
   playOrder = names.map((_, i) => i); oi = 0; turn = playOrder[0]; playoff = 0; playoffWinner = null;
   $('board').classList.toggle('many', ROUNDS > 4);
   newHole();
@@ -847,7 +905,8 @@ function windDir(a) {
 function showIntro() {
   state = 'intro';
   const hz = hole.spec ? hole.spec.txt : { creek: 'Ein Bach läuft quer vor dem Grün.', pond: 'Ein Teich liegt neben dem Fairway.', lake: 'Ein See liegt quer über dem Fairway.', oasis: 'Eine Oase mit Palmen liegt neben dem Fairway.' }[hole.kind] || 'Kein Wasser auf dieser Bahn.';
-  const sea = hole.sea ? ' Das Meer liegt ' + (hole.sea < 0 ? 'links' : 'rechts') + ', davor ein Strand.' : '';
+  const ft = (hole.feats || []).map(f => ' ' + FEATURES[f]).join('');
+  const sea = ft + (hole.sea ? ' Das Meer liegt ' + (hole.sea < 0 ? 'links' : 'rechts') + ', davor ein Strand.' : '');
   $('introEyebrow').textContent = (playoff ? 'Stechen ' + playoff : 'Loch ' + (round + 1) + ' von ' + ROUNDS) + ' · ' + hole.theme.name + (mode === 'match' && !playoff ? ' · Lochwettspiel' : '');
   $('introCode').innerHTML = '';
   $('introCode').append(document.createTextNode((course.name ? 'Platz „' + course.name + '“ · ' : '') + 'Platz-Code '));
@@ -1432,8 +1491,8 @@ function renderNames() {
 }
 $('npOpts').addEventListener('change', renderNames);
 renderNames();
-const COURSE_NAMES = { 'A6-3000': 'Atlantis', 'C9-2026': 'Championship', 'K9-1207': 'Möwenklippe', 'P6-3141': 'Eichenpark', 'W6-2718': 'Tannenschlucht', 'D3-5772': 'Oase Dorado', 'M9-8080': 'Grand Tour' };
-const TDESC = { A: 'Atlantis: der Wasser-Platz. Fast jeder Fehlschlag landet im Wasser und kostet einen Strafschlag. Viel Wasser, Fairway-Stücke mit Ausbuchtungen und Engstellen, Inseln und Inselgrüns. 6 Löcher.', C: 'Championship: 9 einzigartige, sehr schwere Löcher mit Inselgrün, Fairway-Inseln, Wasser auf ganzer Länge, 90-Grad-Dogleg, Waldschneise, Bunkermeer und mehr. Kleine, schnelle Grüns.', P: 'Park: breite Fairways, Bäume, Teiche.', K: 'Küste: Meer an einer Seite, Strand, Dünen und viel Wind.', W: 'Wald: enge Fairways, viele Bäume und Doglegs, wenig Wind.', D: 'Wüste: Sand statt Rough, Kakteen und Oasen.', M: 'Mix: jedes Loch in einer anderen Landschaft.' };
+const COURSE_NAMES = { 'A9-3000': 'Atlantis', 'P9-3141': 'Eichenpark', 'W9-2718': 'Tannenschlucht', 'D9-5772': 'Oase Dorado', 'A6-3000': 'Atlantis', 'C9-2026': 'Championship', 'K9-1207': 'Möwenklippe', 'P6-3141': 'Eichenpark', 'W6-2718': 'Tannenschlucht', 'D3-5772': 'Oase Dorado', 'M9-8080': 'Grand Tour' };
+const TDESC = { A: 'Atlantis: der Wasser-Platz. Fast jeder Fehlschlag landet im Wasser und kostet einen Strafschlag. Viel Wasser, Fairway-Stücke mit Ausbuchtungen und Engstellen, Inseln und Inselgrüns. 6 oder 9 Löcher.', C: 'Championship: 9 einzigartige, sehr schwere Löcher mit Inselgrün, Fairway-Inseln, Wasser auf ganzer Länge, 90-Grad-Dogleg, Waldschneise, Bunkermeer und mehr. Kleine, schnelle Grüns.', P: 'Park: breite Fairways, Bäume, Teiche.', K: 'Küste: Meer an einer Seite, Strand, Dünen und viel Wind.', W: 'Wald: enge Fairways, viele Bäume und Doglegs, wenig Wind.', D: 'Wüste: Sand statt Rough, Kakteen und Oasen.', M: 'Mix: jedes Loch in einer anderen Landschaft.' };
 function chosen(name, def) { const c = document.querySelector('input[name="' + name + '"]:checked'); return c ? c.value : def; }
 function updateCourseUI() {
   const v = $('course').value, named = v !== 'random' && v !== 'code';
@@ -1481,7 +1540,7 @@ window.addEventListener('resize', resize);
 resize();
 // Background course behind the start screen
 course = { theme: 'K', holes: 1, seed: 1207, name: '' }; pars = [4]; holeThemes = ['K']; round = 0; newHole();
-window.__fg = { get ball() { return ball; }, get hole() { return hole; }, get state() { return state; }, get strokes() { return strokes; }, upg: () => upg, coins: () => coins, regen: () => { newHole(); return hole; }, surf: (x, y) => surf(x, y), prev: c => preview(c), get aim() { return aimAng; }, set aim(a) { aimAng = a; }, get charge() { return charge; }, phys: (b, dt) => physics(b, dt, turn), scores: () => scores, launch: (b, c) => launch(b, c, aimAng) };
+window.__fg = { get ball() { return ball; }, get hole() { return hole; }, get state() { return state; }, get strokes() { return strokes; }, upg: () => upg, coins: () => coins, regen: () => { newHole(); return hole; }, surf: (x, y) => surf(x, y), prev: c => preview(c), get aim() { return aimAng; }, set aim(a) { aimAng = a; }, get charge() { return charge; }, phys: (b, dt) => physics(b, dt, turn), scores: () => scores, setRound: r => { round = r; newHole(); return hole; }, launch: (b, c) => launch(b, c, aimAng) };
 requestAnimationFrame(frame);
 })();
 </script>
