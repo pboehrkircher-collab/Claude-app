@@ -95,6 +95,10 @@ button.go:active{transform:translateY(1px)}
 .coin{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,var(--gold) 55%,#c99a12);box-shadow:inset 0 0 0 1.5px #b8860b;flex:none}
 .shop-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .items{display:grid;gap:8px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tab{appearance:none;border:0;border-radius:10px;background:var(--board-2);color:var(--ink);font:800 14px var(--f-display);letter-spacing:.04em;text-transform:uppercase;padding:10px 4px;cursor:pointer;font-variant-numeric:tabular-nums}
+.tab[aria-selected="true"]{background:var(--gold);color:#1b2a12}
+.tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .item{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;background:var(--board-2);border-radius:10px;padding:12px}
 .item h3{margin:0;font:800 19px var(--f-display);letter-spacing:.04em;text-transform:uppercase}
 .item p{grid-column:1;font-size:13px}
@@ -258,8 +262,9 @@ button.go:active{transform:translateY(1px)}
   <div class="card">
     <div class="eyebrow" id="shopEyebrow">Pro-Shop · nach Runde 1</div>
     <div class="shop-head"><h2 id="shopName">Spieler</h2><span class="coins"><span class="coin"></span><span id="shopCoins">0</span></span></div>
+    <div class="tabs" id="shopTabs" role="tablist" aria-label="Kategorien"></div>
     <div class="items" id="shopItems"></div>
-    <p class="fine">Spielgeld: Münzen gibt es nur im Spiel, je besser dein Ergebnis, desto mehr. Upgrades gelten bis zum Spielende.</p>
+    <p class="fine">Spielgeld: Münzen gibt es nur im Spiel, je besser dein Ergebnis, desto mehr. Upgrades gelten bis zum Spielende. Ohne Upgrades schlägt dein Golfer etwas kürzer und mit halbem Spin.</p>
     <button class="go" id="shopBtn" type="button">Fertig</button>
   </div>
 </div>
@@ -331,16 +336,28 @@ function autoTarget() {
 }
 const particles = [];
 
-const UPGRADES = [
-  { id: 'kraft', name: 'Kraftpaket', desc: 'Alle Schläger außer dem Putter schlagen 20 % weiter.', price: 70 },
-  { id: 'wind', name: 'Windschutz', desc: 'Wind wirkt auf deinen Ball nur noch zu 30 %.', price: 60 },
-  { id: 'cup', name: 'Riesen-Loch', desc: 'Das Loch ist für dich dreimal so groß.', price: 110 },
-  { id: 'skip', name: 'Flitschball', desc: 'Landet dein Ball im Wasser, springt er einmal wie ein flacher Stein weiter.', price: 85 },
-  { id: 'magnet', name: 'Magnetball', desc: 'Bleibt dein Ball bis 1,5 m vor dem Loch liegen, rollt er noch hinein.', price: 100 },
-  { id: 'calm', name: 'Ruhige Hand', desc: 'Die Energieleiste lädt 40 % langsamer, du triffst die Kraft genauer.', price: 55 },
-  { id: 'soft', name: 'Soft-Ball', desc: 'Weichere Landung: der Ball rollt nach dem Aufprall weniger weit.', price: 45 },
-  { id: 'free', name: 'Freischlag', desc: 'Wasser und Aus kosten dich keinen Strafschlag mehr.', price: 60 },
+// Pro-Shop: categories with their power-ups. Base golfer: 8 % shorter than before and half the spin.
+const SHOP_CATS = [
+  { id: 'club', name: 'Schläger' },
+  { id: 'ball', name: 'Bälle' },
+  { id: 'char', name: 'Charakter' },
+  { id: 'extra', name: 'Extras' },
 ];
+const UPGRADES = [
+  { id: 'kraft', cat: 'club', name: 'Kraftpaket', desc: 'Alle Schläger außer dem Putter schlagen 20 % weiter.', price: 70 },
+  { id: 'rescue', cat: 'club', name: 'Rescue-Holz', desc: 'Aus Rough und tiefem Rough nur halb so viel Weitenverlust und Streuung.', price: 60 },
+  { id: 'sand', cat: 'club', name: 'Sand-Wedge', desc: 'Aus Bunker und Sand ohne Weitenverlust und ohne Streuung.', price: 50 },
+  { id: 'spinpak', cat: 'ball', name: 'Spin-Paket', desc: 'Doppelter Spin: Kurve, Backspin und Topspin wirken voll.', price: 40 },
+  { id: 'spin', cat: 'ball', name: 'Spin-Master', desc: 'Profi-Spin: fast doppelt so viel Effet wie mit Spin-Paket, und der Ball dreht beim Rollen weiter.', price: 90 },
+  { id: 'glow', cat: 'ball', name: 'Leuchtball', desc: 'Im tiefen Rough wird dein Ball immer gefunden.', price: 45 },
+  { id: 'calm', cat: 'char', name: 'Ruhige Hand', desc: 'Die Energieleiste lädt 40 % langsamer, du triffst die Kraft genauer.', price: 55 },
+  { id: 'wind', cat: 'char', name: 'Windschutz', desc: 'Wind wirkt auf deinen Ball nur noch zu 30 %.', price: 60 },
+  { id: 'nerve', cat: 'char', name: 'Nervenstark', desc: 'Beim Putten lädt die Energieleiste nur halb so schnell.', price: 45 },
+  { id: 'cup', cat: 'extra', name: 'Riesen-Loch', desc: 'Das Loch ist für dich dreimal so groß.', price: 110 },
+  { id: 'free', cat: 'extra', name: 'Freischlag', desc: 'Aus und verlorene Bälle kosten keinen Strafschlag. Wasser zählt weiter.', price: 60 },
+];
+const BASE_DIST = .92;
+let shopCat = 'club';
 const has = (id, p = turn) => !!(upg[p] && upg[p].has(id));
 
 // Seeded random numbers for everything that shapes a course, so a course code always builds the same holes
@@ -649,7 +666,9 @@ function buildRasterHole(T, spec) {
   const rgb = {}; Object.entries(RAS_COL).forEach(([k, v]) => { rgb[k] = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); });
   grid.forEach((row, r) => { for (let c = 0; c < R.w; c++) { const col = rgb[row[c]] || rgb.d, o = (r * R.w + c) * 4; img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255; } });
   c2.putImageData(img, 0, 0); hole.ras.canvas = cv;
+  treeBuckets();
   hole.vec = buildVecLayers(spec, R);
+  if (hole.vec) hole.vec.cache = paintVecCache(hole.vec, R);
   setHoleWind(T, 'eich', spec);
 }
 function setHoleWind(T, sp, spec) {
@@ -969,8 +988,10 @@ function pickClub() {
 }
 function clubReach(p = turn) {
   if (club.putt) return club.max;
-  const lie = club.id === 'wedge' && ball.lie === 'bunker' ? .85 : (LIE[ball.lie] || 1);
-  return club.max * (has('kraft', p) ? 1.2 : 1) * lie;
+  let lie = club.id === 'wedge' && ball.lie === 'bunker' ? .85 : (LIE[ball.lie] || 1);
+  if (has('rescue', p) && (ball.lie === 'rough' || ball.lie === 'deep')) lie += (1 - lie) / 2;
+  if (has('sand', p) && (ball.lie === 'bunker' || ball.lie === 'beach' || ball.lie === 'waste')) lie = 1;
+  return club.max * BASE_DIST * (has('kraft', p) ? 1.2 : 1) * lie;
 }
 function launch(b, power, ang) {
   b.vx = b.vy = b.vz = 0; b.side = 0; b.back = 0; b.spun = false; b.first = true; b.skipped = false; b.loft = club.loft || 0; b.wind = { x: wind.x, y: wind.y };
@@ -986,10 +1007,21 @@ function launch(b, power, ang) {
 /* ---------- Physics (shared by the real ball and the scope preview) ---------- */
 function holeR(p = turn) { return HOLE_R * (has('cup', p) ? 3 : 1); }
 function pinDist(x, y) { return Math.hypot(x - hole.pin.x, y - hole.pin.y); }
+function treeBuckets() {
+  const G = new Map();
+  hole.trees.forEach(t => { const k = Math.floor(t.x / 10) + ':' + Math.floor(t.y / 10); (G.get(k) || G.set(k, []).get(k)).push(t); });
+  hole.treeGrid = G;
+}
+function treesNear(x, y) {
+  if (!hole.treeGrid) return hole.trees;
+  const gx = Math.floor(x / 10), gy = Math.floor(y / 10), out = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = hole.treeGrid.get((gx + i) + ':' + (gy + j)); if (a) for (const t of a) out.push(t); }
+  return out;
+}
 function treeHit(b) {
   if (b.z > 18) return false;
   let hit = false;
-  for (const t of hole.trees) {
+  for (const t of treesNear(b.x, b.y)) {
     if (b.z > t.h) continue;
     const dx = b.x - t.x, dy = b.y - t.y, d = Math.hypot(dx, dy);
     if (d < t.r && d > 0) {
@@ -1191,7 +1223,9 @@ function renderBoard() {
 }
 function shoot(power) {
   ball.trail = [];
-  const err = !club.putt && (hole.ww && ball.lie === 'rough' ? [.96, 1, 1.5] : LIE_ERR[ball.lie]);
+  let err = !club.putt && (hole.ww && ball.lie === 'rough' ? [.96, 1, 1.5] : LIE_ERR[ball.lie]);
+  if (err && has('sand') && (ball.lie === 'bunker' || ball.lie === 'beach' || ball.lie === 'waste')) err = null;
+  if (err && has('rescue') && (ball.lie === 'rough' || ball.lie === 'deep')) err = [1 - (1 - err[0]) / 2, 1, err[2] / 2];
   let ang = aimAng, bad = false;
   if (err) {
     const pf = jitter(err[0], err[1]), da = jitter(-err[2], err[2]);
@@ -1203,7 +1237,7 @@ function shoot(power) {
   else { state = 'flight'; sHit(); say(bad ? 'Unsauber getroffen! Wischen für Effet' : 'Jetzt wischen für Effet!', true); }
 }
 function applySpin(dx, dy) {
-  const k = has('spin') ? 1.8 : 1;
+  const k = has('spin') ? 1.8 : has('spinpak') ? 1 : .5;
   ball.side = clamp(dx / (W * .35), -1, 1) * k;
   ball.back = clamp(dy / (H * .28), -1, 1) * k;
   ball.spun = true; sWhoosh();
@@ -1230,10 +1264,10 @@ function waterDrop(x, y) {
 function afterShot(kind) {
   state = 'done';
   if (kind === 'holed') { sCup(); return setTimeout(holeDone, 700); }
-  if (kind === 'rest' && surf(ball.x, ball.y) === 'deep' && Math.random() < (hole.lostP || .35)) kind = 'lost';
+  if (kind === 'rest' && surf(ball.x, ball.y) === 'deep' && !has('glow') && Math.random() < (hole.lostP || .35)) kind = 'lost';
   if (kind === 'water' || kind === 'ob' || kind === 'lost') {
     if (kind === 'water') sSplash();
-    const pen = has('free') ? 0 : 1; strokes += pen;
+    const pen = has('free') && kind !== 'water' ? 0 : 1; strokes += pen;
     const drop = kind === 'water' ? waterDrop(ball.x, ball.y) : null;
     say((kind === 'water' ? 'Wasser! ' : kind === 'lost' ? 'Ball im tiefen Rough verloren! ' : 'Aus! ') + (pen ? 'Strafschlag, ' : 'Freischlag, ') +
         (drop ? 'Drop dort, wo der Ball ins Wasser ging.' : 'nochmal von der alten Stelle.'));
@@ -1302,8 +1336,17 @@ function openShop() {
   $('shopName').textContent = players[p];
   $('shopName').style.color = PCOL[p];
   $('shopCoins').textContent = coins[p];
+  const tabs = $('shopTabs'); tabs.innerHTML = '';
+  SHOP_CATS.forEach(c => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tab'; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', c.id === shopCat ? 'true' : 'false');
+    const owned = UPGRADES.filter(u => u.cat === c.id && upg[p].has(u.id)).length, all = UPGRADES.filter(u => u.cat === c.id).length;
+    b.textContent = c.name + ' ' + owned + '/' + all;
+    b.addEventListener('click', () => { shopCat = c.id; openShop(); });
+    tabs.append(b);
+  });
   const box = $('shopItems'); box.innerHTML = '';
-  UPGRADES.forEach(u => {
+  UPGRADES.filter(u => u.cat === shopCat).forEach(u => {
     const it = document.createElement('div'); it.className = 'item';
     const h = document.createElement('h3'); h.textContent = u.name;
     const d = document.createElement('p'); d.textContent = u.desc;
@@ -1424,48 +1467,59 @@ function camera() {
   return { s, top, ox: W / 2 - cam.cx * s, oy: H - BOT + cam.bottom * s };
 }
 function ellipse(e, pad = 0) { ctx.beginPath(); ctx.ellipse(e.x, e.y, e.rx + pad, e.ry + pad, e.rot || 0, 0, Math.PI * 2); }
-const VCOL = { deep: '#33602f', rough: '#46803d', semi: '#559048', fair: '#6aac53', fairEdge: '#5a9a46', fringe: '#7bbb60', green: '#92ce73', greenEdge: '#79b85c',
-  tee: '#7cbc61', sand: '#efe1b8', sandEdge: '#cdb685', water: '#3c8dc4', waterEdge: '#2c6f9c', bank: '#7fae5c', canopy: '#2c6332', shadow: 'rgba(10,30,10,.28)', ob: 'rgba(12,26,12,.42)' };
+// Same palette and details as the classic courses
+const VCOL = { deep: '#2f5f2e', rough: '#3d7a37', semi: '#438240', fair: '#5ea94f', fairEdge: '#4f9645', fringe: '#6bbd5a', green: '#86d672',
+  tee: '#6cb95c', sand: '#ecdcab', sandRim: '#cdb67a', water: '#2f7fbf', shore: '#3e8a52', ob: '#2b5a2c' };
+function paintVecCache(V, R) {
+  const cell = R.cell || 2, x0 = R.ox, y1 = R.oy, wm = R.w * cell, hm = R.h * cell;
+  const k = Math.min(6, Math.sqrt(4.2e6 / (wm * hm)));   // px per metre, capped for phone memory
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(wm * k); cv.height = Math.ceil(hm * k);
+  const c = cv.getContext('2d');
+  c.setTransform(k, 0, 0, -k, -x0 * k, y1 * k);
+  const px = 1 / k, xa = x0, xb = x0 + wm, ya = y1 - hm, yb = y1;
+  c.lineJoin = 'round';
+  c.fillStyle = VCOL.deep; c.fillRect(xa, ya, wm, hm);
+  // rough with the classic mowing bands
+  c.save(); c.clip(V.r, 'evenodd'); c.fillStyle = VCOL.rough; c.fillRect(xa, ya, wm, hm);
+  c.fillStyle = VCOL.semi; c.fill(V.s, 'evenodd');
+  c.fillStyle = 'rgba(255,255,255,.035)'; for (let y = Math.floor(ya / 16) * 16; y < yb; y += 16) c.fillRect(xa, y, wm, 8);
+  c.restore();
+  // fairway: edge line, fill, bands
+  c.strokeStyle = VCOL.fairEdge; c.lineWidth = 2; c.stroke(V.f);
+  c.fillStyle = VCOL.fair; c.fill(V.f, 'evenodd');
+  c.save(); c.clip(V.f, 'evenodd'); c.fillStyle = 'rgba(255,255,255,.06)'; for (let y = Math.floor(ya / 8) * 8; y < yb; y += 8) c.fillRect(xa, y, wm, 4); c.restore();
+  c.fillStyle = VCOL.tee; c.fill(V.t, 'evenodd');
+  // water with shore ring and wave lines
+  c.strokeStyle = VCOL.shore; c.lineWidth = 1.6; c.stroke(V.w);
+  c.fillStyle = VCOL.water; c.fill(V.w, 'evenodd');
+  c.save(); c.clip(V.w, 'evenodd'); c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = .3;
+  for (let y = Math.floor(ya / 5) * 5; y < yb; y += 5) { c.beginPath(); for (let x = xa; x <= xb; x += 1) c.lineTo(x, y + Math.sin(x * .6 + y) * .35); c.stroke(); }
+  c.restore();
+  // fringe and green with diagonal stripes
+  c.fillStyle = VCOL.fringe; c.fill(V.c, 'evenodd');
+  c.fillStyle = VCOL.green; c.fill(V.g, 'evenodd');
+  c.save(); c.clip(V.g, 'evenodd'); c.fillStyle = 'rgba(255,255,255,.07)';
+  for (let x = Math.floor(xa / 4) * 4 - 40; x < xb; x += 4) { c.beginPath(); c.moveTo(x, ya); c.lineTo(x + 2, ya); c.lineTo(x + 2 + hm * .25, yb); c.lineTo(x + hm * .25, yb); c.fill(); }
+  c.restore();
+  // bunkers: rim, then sand
+  c.strokeStyle = VCOL.sandRim; c.lineWidth = 1; c.stroke(V.b);
+  c.fillStyle = VCOL.sand; c.fill(V.b, 'evenodd');
+  // out of bounds in the classic OB colour
+  c.fillStyle = VCOL.ob; c.fill(V.o, 'evenodd');
+  // trees in the classic style: shadow, crown, highlight
+  const hsh = (x, y, n) => { const v = Math.sin(x * 12.9898 + y * 78.233 + n * 37.719) * 43758.5453; return v - Math.floor(v); };
+  const T = R.trees.map(([tx, ty]) => ({ x: tx + (hsh(tx, ty, 1) - .5) * 2, y: ty + (hsh(tx, ty, 2) - .5) * 2, r: 2.6 + hsh(tx, ty, 3) * 1 })).sort((a, b) => b.y - a.y);
+  T.forEach(t => { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.arc(t.x + t.r * .35, t.y - t.r * .35, t.r, 0, 7); c.fill(); });
+  T.forEach(t => {
+    c.fillStyle = '#1f5a28'; c.beginPath(); c.arc(t.x, t.y, t.r, 0, 7); c.fill();
+    c.fillStyle = '#2f7535'; c.beginPath(); c.arc(t.x - t.r * .25, t.y + t.r * .25, t.r * .6, 0, 7); c.fill();
+  });
+  return { canvas: cv, k, x0, y1 };
+}
 function drawVecWorld(px) {
-  const h = hole, V = h.vec, bb = h.bb;
+  const h = hole, C = h.vec.cache, bb = h.bb;
   ctx.fillStyle = VCOL.deep; ctx.fillRect(bb.x0 - 400, bb.y0 - 400, bb.x1 - bb.x0 + 800, bb.y1 - bb.y0 + 800);
-  ctx.lineJoin = 'round';
-  // rough, then the book's semirough band kept inside the rough
-  ctx.fillStyle = VCOL.rough; ctx.fill(V.r, 'evenodd');
-  ctx.save(); ctx.clip(V.r, 'evenodd'); ctx.fillStyle = VCOL.semi; ctx.fill(V.s, 'evenodd'); ctx.restore();
-  // fairway with a crisp edge and mowing bands
-  ctx.strokeStyle = VCOL.fairEdge; ctx.lineWidth = .9; ctx.stroke(V.f);
-  ctx.fillStyle = VCOL.fair; ctx.fill(V.f, 'evenodd');
-  ctx.save(); ctx.clip(V.f, 'evenodd'); ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fill(V.stripes); ctx.restore();
-  // tees
-  ctx.fillStyle = VCOL.tee; ctx.fill(V.t, 'evenodd');
-  ctx.save(); ctx.clip(V.t, 'evenodd'); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill(V.gstripes); ctx.restore();
-  // fringe and green
-  ctx.fillStyle = VCOL.fringe; ctx.fill(V.c, 'evenodd');
-  ctx.strokeStyle = VCOL.greenEdge; ctx.lineWidth = .5; ctx.stroke(V.g);
-  ctx.fillStyle = VCOL.green; ctx.fill(V.g, 'evenodd');
-  ctx.save(); ctx.clip(V.g, 'evenodd'); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill(V.gstripes); ctx.restore();
-  // water: grassy bank, darker edge, lighter centre sheen
-  ctx.strokeStyle = VCOL.bank; ctx.lineWidth = 1.6; ctx.stroke(V.w);
-  ctx.fillStyle = VCOL.waterEdge; ctx.fill(V.w, 'evenodd');
-  ctx.save(); ctx.clip(V.w, 'evenodd');
-  ctx.strokeStyle = VCOL.water; ctx.lineWidth = 2.2; ctx.stroke(V.w);   // inner band
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = 'rgba(60,141,196,.85)'; ctx.fill(V.w, 'evenodd');
-  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = Math.max(.12, .9 * px);
-  for (let y = Math.floor(bb.y0 / 6) * 6; y < bb.y1; y += 6) { ctx.beginPath(); for (let x = bb.x0; x <= bb.x1; x += 4) ctx.lineTo(x, y + Math.sin(x * .25 + tNow * 1.5 + y) * .5); ctx.stroke(); }
-  ctx.restore();
-  ctx.strokeStyle = VCOL.waterEdge; ctx.lineWidth = .6; ctx.stroke(V.w);
-  // bunkers: sand with a soft lip
-  ctx.fillStyle = VCOL.sand; ctx.fill(V.b, 'evenodd');
-  ctx.save(); ctx.clip(V.b, 'evenodd'); ctx.strokeStyle = 'rgba(150,115,55,.35)'; ctx.lineWidth = 1.4; ctx.stroke(V.b); ctx.restore();
-  ctx.strokeStyle = VCOL.sandEdge; ctx.lineWidth = .35; ctx.stroke(V.b);
-  // out of bounds: shaded beyond the posts
-  ctx.fillStyle = VCOL.ob; ctx.fill(V.o, 'evenodd');
-  // trees: shadow, merged canopy, soft highlights
-  ctx.save(); ctx.translate(1.5, -1.5); ctx.fillStyle = VCOL.shadow; ctx.fill(V.canopy, 'nonzero'); ctx.restore();
-  ctx.fillStyle = VCOL.canopy; ctx.fill(V.canopy, 'nonzero');
-  ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fill(V.light, 'nonzero');
+  ctx.save(); ctx.translate(C.x0, C.y1); ctx.scale(1 / C.k, -1 / C.k); ctx.imageSmoothingEnabled = true; ctx.drawImage(C.canvas, 0, 0); ctx.restore();
   // OB posts as in the birdie book
   (h.obDots || []).forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, Math.max(.7, 2.2 * px), 0, 7); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = Math.max(.2, .8 * px); ctx.strokeStyle = '#1b1b1b'; ctx.stroke(); });
 }
@@ -1720,7 +1774,7 @@ function pinMark() {
   $('pwMark').style.bottom = (clamp(need, 0, 1) * 100) + '%';
   $('pwClub').textContent = club.name;
 }
-function chargeLevel(now) { const T = CHARGE_T * (has('calm') ? 1.65 : 1); const u = ((now - drag.t0) / 1000 / T) % 2; return u < 1 ? u : 2 - u; }
+function chargeLevel(now) { const T = CHARGE_T * (has('calm') ? 1.65 : 1) * (club && club.putt && has('nerve') ? 2 : 1); const u = ((now - drag.t0) / 1000 / T) % 2; return u < 1 ? u : 2 - u; }
 function pos(e) { const r = cvs.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }; }
 function setOverview(on) {
   overview = on;
